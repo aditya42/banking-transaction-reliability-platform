@@ -13,12 +13,55 @@ jobs:
       run:
         working-directory: enterprise
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'pact-python>=3,<4'
       - name: PostgreSQL, REST, GraphQL, gRPC and Kafka recovery
         run: bash run.sh
+      - name: Pact, REST Assured, WireMock, Gatling, k6 and telemetry
+        run: bash qualify.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: banking-evidence
+          path: |
+            enterprise/reports
+            enterprise/target/surefire-reports
+            enterprise/target/gatling
       - if: failure()
         run: docker compose logs --tail 100
       - if: always()
         run: docker compose down -v
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install bandit pip-audit
+      - name: Python static analysis
+        run: bandit -ll enterprise/{api,worker,store}.py ledger.py -f json -o bandit.json
+      - name: Dependency audit
+        if: success() || failure()
+        run: pip-audit --disable-pip --no-deps -r enterprise/requirements.txt -f json -o audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-evidence
+          path: |
+            bandit.json
+            audit.json
+          if-no-files-found: error

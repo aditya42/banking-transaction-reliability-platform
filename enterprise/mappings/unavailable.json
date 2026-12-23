@@ -1,0 +1,4 @@
+{
+  "request": {"method": "POST", "url": "/api/transfers"},
+  "response": {"status": 503, "headers": {"Retry-After": "1"}}
+}

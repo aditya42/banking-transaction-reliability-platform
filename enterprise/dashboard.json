@@ -1,0 +1,56 @@
+{
+  "title": "Posting reliability",
+  "uid": "bank-ledger",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "5s",
+  "panels": [
+    {
+      "title": "Posting attempts",
+      "id": 1,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bank"
+      },
+      "targets": [
+        {
+          "expr": "sum by (result) (bank_requests_total)",
+          "legendFormat": "{{result}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "title": "Awaiting Kafka acknowledgement",
+      "id": 2,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "bank"
+      },
+      "targets": [
+        {
+          "expr": "bank_pending_events",
+          "legendFormat": "Pending events",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}
