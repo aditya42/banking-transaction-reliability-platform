@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: python -m pip install 'pact-python>=3,<4'
+      - run: python -m pip install pact-python==3.4.1
       - name: PostgreSQL, REST, GraphQL, gRPC and Kafka recovery
         run: bash run.sh
       - name: Pact, REST Assured, WireMock, Gatling, k6 and telemetry
@@ -68,6 +68,8 @@ jobs:
           raw = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "findings.json").read_bytes()
           found = parse("gitleaks", raw)
           pathlib.Path("secrets.json").write_text(json.dumps({"critical": len(found)}))
+          for item in json.loads(raw):
+              print(item["RuleID"], item["File"], item["StartLine"])
           if found:
               raise SystemExit("Secret findings block qualification")
           PY

@@ -4,7 +4,7 @@ x-bank: &bank
     dockerfile: enterprise/Dockerfile
   image: bank-lab:local
   environment:
-    DATABASE_URL: postgresql://bank:lab@db/bank
+    DATABASE_URL: postgresql://bank:${BANK_PASSWORD:?run bash init.sh}@db/bank
     KAFKA_BROKERS: kafka:9092
     OTEL_SERVICE_NAME: bank-api
     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
@@ -16,7 +16,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: bank
-      POSTGRES_PASSWORD: lab
+      POSTGRES_PASSWORD: ${BANK_PASSWORD}
     volumes: [ledger:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "bank"]
@@ -60,6 +60,8 @@ services:
     ports: ["127.0.0.1:9090:9090"]
   grafana:
     image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${DASHBOARD_PASSWORD:?run bash init.sh}
     volumes:
       - ./provisioning:/etc/grafana/provisioning:ro
       - ./dashboard.json:/var/lib/grafana/dashboards/bank.json:ro

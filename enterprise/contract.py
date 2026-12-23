@@ -21,5 +21,5 @@ with pact.serve() as mock:
 out = Path("reports/pacts")
 out.mkdir(parents=True, exist_ok=True)
 pact.write_file(out)
-(Verifier("BankLedger").add_transport(url="http://127.0.0.1:8080")
+(Verifier("BankLedger", host="127.0.0.1").add_transport(url="http://127.0.0.1:8080")
  .add_source(out).verify())
