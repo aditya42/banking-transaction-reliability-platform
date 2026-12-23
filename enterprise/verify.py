@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import grpc
+from psycopg.errors import CheckViolation
 from confluent_kafka import Consumer
 import bank_pb2
 import bank_pb2_grpc
@@ -31,6 +32,22 @@ def post(key, **changes):
 
 def exercise():
     store.start()
+    # Force the credit to fail after debit in this isolated CI database.
+    with store.pool.connection() as db:
+        db.execute("""ALTER TABLE accounts ADD CONSTRAINT ci_credit_fault
+                      CHECK (name <> 'A102' OR balance <= 500000)""")
+    try:
+        try:
+            store.post("rollback", dict(sender="A101", recipient="A102", amount=1))
+        except CheckViolation:
+            pass
+        else:
+            raise AssertionError("credit fault did not fire")
+        state = call("/api/state")[1]
+        assert state["count"] == 0 and state["reconciled"]
+    finally:
+        with store.pool.connection() as db:
+            db.execute("ALTER TABLE accounts DROP CONSTRAINT ci_credit_fault")
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(post, ["same-key"] * 12))
         assert sorted(s for s, _ in results) == [200] * 11 + [201], results

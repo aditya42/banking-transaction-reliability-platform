@@ -16,7 +16,9 @@ from verify import post, call
 assert post("kube")[0] == 201
 assert call("/api/state")[1]["reconciled"]
 '
-for pod in $(k get pods -l app=api -o name); do
+pods=$(k get pods -l app=api -o name)
+[[ "$(wc -l <<<"$pods")" -eq 2 ]]
+for pod in $pods; do
   k exec "$pod" -- python -c 'from verify import post; assert post("kube")[0] == 200'
 done
 k exec deployment/api -- python -c '

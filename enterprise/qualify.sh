@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+[[ "${COMPOSE_PROJECT_NAME:-}" == bank-ci-* ]]
+docker compose exec -T api python -c 'from verify import call; assert call("/api/state")[1]["count"] == 3'
 mkdir -p reports
 python contract.py
 mvn -B -ntp test gatling:test -Dgatling.simulationClass=bank.ReadSimulation
