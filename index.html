@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger lab · Transaction reliability</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#132838;font:15px system-ui;font-variant-numeric:tabular-nums}
+header{background:#102c39;color:white}main,header div{width:min(1080px,92%);margin:auto}
+header div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header div{padding:20px 0}b{font-size:20px}b span{color:#64e5bf}small,label,th{font-size:12px;font-weight:600;letter-spacing:.04em}
+h1{font-size:clamp(27px,4vw,38px);letter-spacing:-.045em;margin:0}h2{font-size:18px;margin:0 0 18px}
+main{padding:38px 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}
+article,section{background:white;border:1px solid #dbe2e7;border-radius:14px;padding:22px}
+strong{display:block;font-size:26px;margin-top:10px}label,th,article small{color:#526676}
+button,select,input{font:inherit;border:1px solid #cbd6de;border-radius:8px;padding:10px;background:white;color:inherit}
+button{cursor:pointer;font-weight:600}button:hover{border-color:#007767}button:disabled{opacity:.5;cursor:default}
+form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}label{flex:1;min-width:125px}
+select,input{display:block;width:100%;margin-top:6px;font-size:15px;color:#132838;height:43px}
+.primary{background:#08695c;color:white;border-color:#08695c}
+#status{padding:8px 14px;border-radius:24px;background:#d3f5e9;color:#075747;font-weight:600}
+#status.fail{background:#ffe0da;color:#982c14}#note{margin:14px 0 0;font-size:14px}
+section+section{margin-top:20px;overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{text-align:left;padding:13px 9px;border-bottom:1px solid #e4eaed}td button{padding:5px 10px;font-size:13px}
+@media(max-width:700px){.grid{grid-template-columns:1fr;gap:8px}article{display:flex;align-items:center;justify-content:space-between;padding:14px}strong{margin:0;font-size:20px}}
+</style>
+<header><div><b><span>≋</span> Ledger lab</b><small>LOCAL SANDBOX &nbsp; / &nbsp; SYNTHETIC INR</small></div></header>
+<main>
+<div class="row"><h1>Transaction reliability</h1><span id="status">Checking ledger…</span></div>
+<div class="grid" id="accounts"></div>
+<section><h2>Simulate a transfer</h2>
+<form>
+<label>From<select id="sender"></select></label>
+<label>To<select id="recipient"></select></label>
+<label>Amount (₹)<input id="amount" value="125.00" required type="number" min=".01" step=".01" max="17500"></label>
+<button class="primary">Transfer</button><button type="button" id="retry" disabled>Replay last request</button>
+</form>
+<p role="status" id="note">Replay sends the same request and key to check for duplicate postings.</p></section>
+<section><div class="row"><h2 id="title">Journal</h2><button id="refresh">Reconcile</button></div>
+<table><thead><tr><th>ID</th><th>Time (UTC)</th><th>Route</th><th>Amount</th><th>Action</th></tr></thead><tbody></tbody></table>
+</section></main>
+<script>
+const el = id => document.getElementById(id)
+const money = n => (n/100).toLocaleString('en-IN',{style:'currency',currency:'INR'})
+let last, busy=false
+async function refresh(){
+  const state = await (await fetch('/api/state')).json()
+  const drift = state.accounts.filter(a=>a.drift).map(a=>a.name)
+  el('status').className = state.reconciled?'':'fail'
+  el('status').textContent = state.reconciled?'✓ Ledger reconciled':
+    'Review accounts ['+drift+'] · broken postings ['+state.broken+']'
+  el('accounts').innerHTML = state.accounts.map(a=>'<article><small>ACCOUNT · '+a.name+'</small><strong>'+money(a.balance)+'</strong></article>').join('')
+  if(!el('sender').options.length){
+    for(const a of state.accounts)
+      for(const id of ['sender','recipient']) el(id).add(new Option(a.name,a.name))
+    el('recipient').selectedIndex=1
+  }
+  el('title').textContent='Journal · '+state.count+' posted'+(state.count>25?' (latest 25)':'')
+  const table=document.querySelector('tbody')
+  table.replaceChildren()
+  if(!state.count) table.innerHTML='<tr><td colspan="5">No postings yet. Make a transfer to see its journal entry.</td></tr>'
+  for(const t of state.recent){
+    const row=table.insertRow()
+    for(const v of ['#'+t.id,t.created,t.sender+' → '+t.recipient,money(t.amount)]) row.insertCell().textContent=v
+    const action=row.insertCell()
+    if(t.reversed_by) action.textContent='Reversed by #'+t.reversed_by
+    else if(t.reversal_of) action.textContent='Reverses #'+t.reversal_of
+    else {
+      const button=document.createElement('button')
+      button.textContent='Reverse'
+      button.onclick=()=>post({reversal_of:t.id})
+      action.append(button)
+    }
+  }
+}
+async function post(body,key=crypto.randomUUID()){
+  if(busy)return
+  busy=true
+  last={body,key}
+  el('retry').disabled=true
+  try{
+    const res=await fetch('/api/transfers',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)})
+    const data=await res.json()
+    el('note').textContent=data.error || (res.status===201?'Posted #'+data.id:'Replay confirmed · #'+data.id+' · no additional posting')
+    await refresh()
+  }catch{el('note').textContent='Connection lost. Replay the last request to confirm its outcome.'}
+  finally{busy=false;el('retry').disabled=false}
+}
+document.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  post({sender:el('sender').value,recipient:el('recipient').value,amount:Math.round(el('amount').valueAsNumber*100)})
+}
+el('retry').onclick=()=>post(last.body,last.key)
+el('refresh').onclick=refresh
+refresh()
+</script>
+</html>
