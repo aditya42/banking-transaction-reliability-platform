@@ -126,4 +126,9 @@ async def transfer(request: Request, response: Response):
         return JSONResponse({"error": str(error)}, error.status)
     operations.labels("created" if created else "replayed").inc()
     response.status_code = 201 if created else 200
-    return row
+    return {k: v for k, v in row.items() if k != "request_key"}
+
+
+@app.get("/api/audit")
+def audit_trail():
+    return store.audit()

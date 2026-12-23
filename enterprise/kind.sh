@@ -8,7 +8,7 @@ password=$(openssl rand -hex 24)
 k create secret generic bank-lab --from-literal=password="$password" \
   --from-literal=url="postgresql://bank:$password@db/bank"
 k apply -f k8s/lab.yaml
-for service in db kafka api worker; do
+for service in db kafka api worker projector; do
   k rollout status deployment/"$service" --timeout=180s
 done
 k exec deployment/api -- python -c '
@@ -26,9 +26,9 @@ import store,time
 store.start()
 for _ in range(45):
     with store.pool.connection() as db:
-        if db.execute("SELECT 1 FROM outbox WHERE sent IS NOT NULL").fetchone():
+        if db.execute("SELECT 1 FROM outbox JOIN posting_projection USING (transfer_id) WHERE sent IS NOT NULL").fetchone():
             break
     time.sleep(1)
 else:
-    raise RuntimeError("Worker failed to publish")
+    raise RuntimeError("Worker or projection failed to converge")
 '

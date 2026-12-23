@@ -45,6 +45,10 @@ services:
   worker:
     <<: *bank
     command: python -u worker.py
+  projector:
+    <<: *bank
+    command: python -u projector.py
+    restart: on-failure:5
   jaeger:
     image: jaegertracing/all-in-one:1.62.0
     environment:
