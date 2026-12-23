@@ -1,5 +1,20 @@
 # Banking Transaction Reliability & Quality Engineering Platform
 
+[![Enterprise qualification](https://github.com/aditya42/banking-transaction-reliability-platform/actions/workflows/enterprise.yml/badge.svg)](https://github.com/aditya42/banking-transaction-reliability-platform/actions/workflows/enterprise.yml)
+
+**[Enterprise lab →](enterprise/README.md)** Run the dashboard against Python FastAPI, PostgreSQL and Kafka. Verify retry safety across two Kubernetes replicas, inspect gRPC and GraphQL receipts, and view the CI evidence for contracts, performance and security.
+
+```sh
+cd enterprise
+bash init.sh
+docker compose build api
+docker compose up -d --wait
+```
+
+Open [the dashboard](http://127.0.0.1:8080). Use synthetic data only and keep both profiles private. Stop one before launching the other on port 8080.
+
+## Lightweight SQLite profile
+
 A local bank simulator for investigating a common payment failure. A client sends a transfer, loses the response and retries. Does the customer get charged twice?
 
 ## Run the experiment
@@ -63,6 +78,6 @@ python3 -m playwright install chromium
 python3 smoke.py
 ```
 
-## Scope
+## SQLite scope
 
 Synthetic data only. Keep the server on loopback. There is no authentication, payment network, multi-node coordination or tamper-resistant audit storage. Reconciliation checks internal consistency and cannot detect coordinated edits to all records. SQLite serializes writes and reconciliation scans the journal, so this is a correctness demonstration for small datasets.

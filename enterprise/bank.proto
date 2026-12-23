@@ -1,0 +1,13 @@
+syntax = "proto3";
+package bank.v1;
+service Ledger {
+  rpc GetTransfer (Lookup) returns (Posting);
+}
+message Lookup { int64 id = 1; }
+message Posting {
+  int64 id = 1;
+  string sender = 2;
+  string recipient = 3;
+  int64 amount = 4;
+  optional int64 reversal_of = 5;
+}
