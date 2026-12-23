@@ -51,7 +51,26 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - uses: actions/checkout@v5
+        with:
+          repository: aditya42/devsecops-security-quality-gates
+          ref: aa211d6c73e305b81c643c6b0256500cc8684073
+          path: security-tools
+          persist-credentials: false
       - run: pip install bandit pip-audit
+      - name: Check secrets with portfolio scanner adapter
+        run: |
+          docker run --rm -v "$PWD/enterprise:/src:ro" -v "$RUNNER_TEMP:/reports" \
+            zricethezav/gitleaks:v8.24.3 dir /src --redact --exit-code 0 --report-format json --report-path /reports/findings.json
+          PYTHONPATH=security-tools python - <<'PY'
+          import json, os, pathlib
+          from gate.adapters import parse
+          raw = (pathlib.Path(os.environ["RUNNER_TEMP"]) / "findings.json").read_bytes()
+          found = parse("gitleaks", raw)
+          pathlib.Path("secrets.json").write_text(json.dumps({"critical": len(found)}))
+          if found:
+              raise SystemExit("Secret findings block qualification")
+          PY
       - name: Python static analysis
         run: bandit -ll enterprise/{api,worker,store}.py ledger.py -f json -o bandit.json
       - name: Dependency audit
@@ -64,4 +83,23 @@ jobs:
           path: |
             bandit.json
             audit.json
+            secrets.json
           if-no-files-found: error
+  kubernetes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: docker build -t bank-lab:local -f enterprise/Dockerfile .
+      - name: Verify shared ledger across two pods
+        run: bash enterprise/kind.sh
+      - if: failure()
+        run: |
+          kubectl get pods
+          kubectl get events --sort-by=.lastTimestamp | tail -30
+          kubectl logs -l app=api --tail=30
+          kubectl logs -l app=worker --tail=30
+      - if: always()
+        run: kind delete cluster --name bank-lab
