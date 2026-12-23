@@ -74,6 +74,10 @@ def post(key, body):
         db.execute("INSERT INTO entries VALUES (%s,%s,%s),(%s,%s,%s)",
                    (tid, sender, -amount, tid, recipient, amount))
         db.execute("INSERT INTO outbox VALUES (%s,NULL)", (tid,))
+        db.execute("""INSERT INTO posting_audit
+                      VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                   (tid, "reversed" if original else "posted", original, amount,
+                    "**" + sender[-2:], "**" + recipient[-2:], row["created"]))
         return row, True
 
 
@@ -88,8 +92,14 @@ def state():
             HAVING count(account)<>2 OR sum(delta)<>0 OR
             count(*) FILTER (WHERE account=sender AND delta=-amount)<>1 OR
             count(*) FILTER (WHERE account=recipient AND delta=amount)<>1""")]
-        recent = db.execute("""SELECT t.*,r.id AS reversed_by FROM transfers t
+        recent = db.execute("""SELECT t.id,t.sender,t.recipient,t.amount,t.reversal_of,t.created,r.id AS reversed_by FROM transfers t
             LEFT JOIN transfers r ON r.reversal_of=t.id ORDER BY t.id DESC LIMIT 25""").fetchall()
         count = db.execute("SELECT count(*) AS n FROM transfers").fetchone()["n"]
         return dict(accounts=accounts, recent=recent, broken=broken, count=count,
                     reconciled=not broken and not any(a["drift"] for a in accounts))
+
+
+def audit():
+    with pool.connection() as db:
+        return db.execute("""SELECT * FROM posting_audit
+                             ORDER BY transfer_id DESC LIMIT 100""").fetchall()

@@ -79,3 +79,26 @@ Build the image as above. Install kind and kubectl and run `bash kind.sh` on a m
 ## Deployment boundary
 
 This is a private engineering lab. It has no customer authentication, tenant isolation, transport encryption, managed key rotation or regulatory certification. Kubernetes storage is ephemeral. Brokers and databases are single-instance. The reconciliation query scans the full journal. Never expose these services to the internet, connect real payment rails or use personal data.
+
+## Critical banking scenarios
+
+Run `bash run.sh` with a fresh qualification project as described above. The integration job requires all 12 distinct results. See the Actions job summary or download `banking-evidence` and open `reports/scenarios.txt`.
+
+| ID | Scenario | Evidence required |
+| --- | --- | --- |
+| 01 | Duplicate payments | Twelve submissions, one creation, eleven replays and one receipt ID |
+| 02 | Concurrent transfers | Only one of two competing withdrawals clears |
+| 03 | Insufficient balance | HTTP 409 with an unchanged snapshot |
+| 04 | Idempotent retries | Original ID on retry, conflict on a changed amount |
+| 05 | Credit failure | Forced credit constraint failure leaves original balances and no receipt |
+| 06 | Reversal | Competing requests create one linked reversal and restore balances |
+| 07 | Ledger reconciliation | A one-paisa journal error is detected and repaired in the test database |
+| 08 | Duplicate Kafka events | Republish a consumed record and verify the delivery counter rises without another reporting row |
+| 09 | Eventual consistency | Compare every projected amount and reversal link to the original ledger within 60 seconds |
+| 10 | Service recovery | Stop publisher before posting, restart API and publisher, retry and read the backlog from Kafka |
+| 11 | Sensitive data masking | Audit output contains only the last two account characters. Public REST results omit request keys |
+| 12 | Audit trail | Validate amounts, timestamps and reversal links. Reject UPDATE, DELETE and TRUNCATE |
+
+[Audit export](http://127.0.0.1:8080/api/audit) shows the latest 100 committed postings. Synthetic account aliases remain visible in operational screens and event payloads. Audit rows share the posting transaction. Existing receipts are backfilled on startup. Database owners can change the trigger, so this is an application safeguard, not independent regulatory audit storage.
+
+The projector commits PostgreSQL before its Kafka offset. Redelivery increments a diagnostic counter on one row per transfer. A conflicting amount or reversal link fails processing. The projector never writes account balances.
