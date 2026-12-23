@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+psycopg[binary,pool]
+confluent-kafka
+grpcio
+grpcio-tools
+strawberry-graphql[fastapi]
+prometheus-client
+opentelemetry-sdk
+opentelemetry-exporter-otlp-proto-http
+opentelemetry-instrumentation-fastapi
